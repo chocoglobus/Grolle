@@ -22,6 +22,8 @@ import com.grolle.vpn.core.ConfigParser
 import com.grolle.vpn.core.ProfileStore
 import com.grolle.vpn.core.VpnProfile
 import com.grolle.vpn.core.VpnServer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MainScreen() {
@@ -29,11 +31,16 @@ fun MainScreen() {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
-    // Безопасная загрузка профиля
     var vpnProfile by remember { mutableStateOf(ProfileStore.getProfile(context)) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showInfoDialog by remember { mutableStateOf(false) }
     var keyInput by remember { mutableStateOf("") }
 
+    // Состояние пинга
+    var pingResult by remember { mutableStateOf<String?>(null) }
+    var isPinging by remember { mutableStateOf(false) }
+
+    // Диалог добавления
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
@@ -59,16 +66,35 @@ fun MainScreen() {
                             )
                             ProfileStore.saveProfile(context, newProfile)
                             vpnProfile = newProfile
-                            
                             showAddDialog = false
                             keyInput = ""
-                            clipboardManager.setText(AnnotatedString("")) // Очистка буфера
+                            clipboardManager.setText(AnnotatedString(""))
                         }
                     }
                 }) { Text("Добавить") }
             },
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
+
+    // Диалог информации о провайдере
+    if (showInfoDialog && vpnProfile != null) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text(vpnProfile!!.providerName) },
+            text = {
+                Column {
+                    Text("Трафик: ${vpnProfile!!.trafficUsed} / ${vpnProfile!!.trafficTotal}")
+                    Text("Истекает: ${vpnProfile!!.expiresAt}")
+                    Text("Серверов: ${vpnProfile!!.servers.size}")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Ссылка на провайдера: https://t.me/example", color = Color.Blue)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) { Text("Закрыть") }
             }
         )
     }
@@ -84,6 +110,31 @@ fun MainScreen() {
         else -> {
             MainContent(
                 profile = vpnProfile,
+                pingResult = pingResult,
+                isPinging = isPinging,
+                onPingClick = {
+                    isPinging = true
+                    pingResult = null
+                    // РЕАЛЬНЫЙ ПИНГ (выполняется в фоне)
+                    Thread {
+                        try {
+                            val ip = vpnProfile?.servers?.firstOrNull()?.address ?: "8.8.8.8"
+                            val process = Runtime.getRuntime().exec("/system/bin/ping -c 1 $ip")
+                            process.waitFor()
+                            val reader = process.inputStream.bufferedReader()
+                            val output = reader.readText()
+                            val timeLine = output.lines().find { it.contains("time=") }
+                            val time = timeLine?.substringAfter("time=")?.substringBefore(" ms")
+                            
+                            isPinging = false
+                            pingResult = if (time != null) "$time мс" else "Н/Д"
+                        } catch (e: Exception) {
+                            isPinging = false
+                            pingResult = "Ошибка"
+                        }
+                    }.start()
+                },
+                onInfoClick = { showInfoDialog = true },
                 onAddConfig = { showAddDialog = true },
                 onSettings = { currentScreen = "settings" },
                 onProfile = { currentScreen = "profile" }
@@ -95,6 +146,10 @@ fun MainScreen() {
 @Composable
 fun MainContent(
     profile: VpnProfile?,
+    pingResult: String?,
+    isPinging: Boolean,
+    onPingClick: () -> Unit,
+    onInfoClick: () -> Unit,
     onAddConfig: () -> Unit,
     onSettings: () -> Unit,
     onProfile: () -> Unit
@@ -103,11 +158,8 @@ fun MainContent(
     var selectedServer by remember { mutableStateOf<VpnServer?>(null) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF12121A))
+        modifier = Modifier.fillMaxSize().background(Color(0xFF12121A))
     ) {
-        // ВЕРХНЯЯ ПАНЕЛЬ
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -122,7 +174,6 @@ fun MainContent(
         }
 
         if (profile == null) {
-            // ПУСТОЕ СОСТОЯНИЕ
             Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Нет добавленных конфигураций", color = Color.Gray, fontSize = 16.sp)
@@ -137,7 +188,6 @@ fun MainContent(
                 }
             }
         } else {
-            // КРУГЛАЯ КНОПКА
             Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Box(
                     modifier = Modifier
@@ -164,40 +214,47 @@ fun MainContent(
                 }
             }
 
-            // ПАНЕЛЬ ПРОВАЙДЕРА
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Проверить пинг", color = Color.Gray, fontSize = 14.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (isPinging) "Проверка пинга..." else "Проверить пинг",
+                        color = Color.Gray, fontSize = 14.sp,
+                        modifier = Modifier.clickable { onPingClick() }
+                    )
                     Text("Скрыть все", color = Color.Gray, fontSize = 14.sp)
                 }
                 
                 Spacer(modifier = Modifier.height(8.dp))
                 
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF1E1E2D), RoundedCornerShape(12.dp))
-                        .padding(16.dp)
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E2D), RoundedCornerShape(12.dp)).padding(16.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(profile.providerName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text("Автообновление - 1 ч.", color = Color.Gray, fontSize = 12.sp)
                         }
-                        IconButton(onClick = { }) { Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.Gray) }
-                        IconButton(onClick = { }) { Icon(Icons.Default.Speed, contentDescription = null, tint = Color.Gray) }
+                        IconButton(onClick = onPingClick) { 
+                            Icon(
+                                imageVector = if (isPinging) Icons.Default.Refresh else Icons.Default.Speed, 
+                                contentDescription = null, 
+                                tint = if (isPinging) Color(0xFF6C5CE7) else Color.Gray
+                            ) 
+                        }
+                        IconButton(onClick = onInfoClick) { 
+                            Icon(Icons.Default.Info, contentDescription = null, tint = Color.Gray) 
+                        }
                     }
                     
                     Spacer(modifier = Modifier.height(12.dp))
                     
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${profile.trafficUsed} / ${profile.trafficTotal}", color = Color.White, fontSize = 14.sp)
-                        Text("Истекает: Неизвестно", color = Color.Gray, fontSize = 14.sp)
+                        Text("Пинг: ${pingResult ?: "н/д"}", color = Color.Gray, fontSize = 14.sp)
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // СПИСОК СЕРВЕРОВ
                     profile.servers.forEach { server ->
                         ServerItem(
                             server = server,
@@ -220,17 +277,21 @@ fun ServerItem(server: VpnServer, isSelected: Boolean, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(24.dp).background(Color.Gray, CircleShape))
+        Box(
+            modifier = Modifier.size(32.dp).background(Color(0xFF2D2D3D), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = server.flag, fontSize = 18.sp)
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(server.name, color = if (isSelected) Color(0xFF6C5CE7) else Color.White, fontSize = 16.sp)
+            Text(server.name, color = if (isSelected) Color(0xFF6C5CE7) else Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text("${server.protocol} / TCP / REALITY", color = Color.Gray, fontSize = 12.sp)
         }
         Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = Color.Gray)
     }
 }
 
-// НИЖНЕЕ МЕНЮ (ОСТАВЛЯЕМ КАК ЕСТЬ)
 @Composable
 fun BottomNavBar(currentScreen: String, onScreenChange: (String) -> Unit) {
     Row(
