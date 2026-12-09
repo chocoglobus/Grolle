@@ -1,19 +1,16 @@
 package com.grolle.vpn.core
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
+import android.app.*
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
+import java.io.File
 
 class GrolleVpnService : VpnService() {
-
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var isRunning = false
+    private var singBoxProcess: Process? = null
 
     companion object {
         const val CHANNEL_ID = "grolle_vpn_channel"
@@ -31,71 +28,66 @@ class GrolleVpnService : VpnService() {
     }
 
     private fun startVpn() {
-        if (isRunning) return
+        if (singBoxProcess != null) return
 
         try {
-            // Здесь в будущем мы будем запускать ядро Sing-box.
-            // Пока мы просто создаем виртуальный сетевой интерфейс (туннель),
-            // чтобы Android понял, что VPN запущен.
-            
+            // 1. Создаем TUN интерфейс
             val builder = Builder()
             builder.setSession("Grolle VPN")
-                .addAddress("10.0.0.2", 24)
+                .addAddress("172.19.0.1", 30)
                 .addRoute("0.0.0.0", 0)
                 .addDnsServer("1.1.1.1")
-            
             vpnInterface = builder.establish()
-            isRunning = true
-            
-            createNotification()
-            sendBroadcast(Intent("VPN_STATUS_CHANGED").putExtra("status", "connected"))
 
+            // 2. Генерируем конфиг (пока заглушка)
+            val config = SingBoxConfigGenerator.generateConfig(
+                VpnServer("Test", "VLESS", "1.2.3.4", 443)
+            )
+            val configFile = File(filesDir, "config.json")
+            configFile.writeText(config)
+
+            // 3. Запускаем бинарник sing-box
+            val nativeLibDir = applicationInfo.nativeLibraryDir
+            val singBoxBinary = File(nativeLibDir, "libsing-box.so")
+
+            val processBuilder = ProcessBuilder(
+                singBoxBinary.absolutePath,
+                "run",
+                "-c",
+                configFile.absolutePath
+            )
+            processBuilder.redirectErrorStream(true)
+            singBoxProcess = processBuilder.start()
+
+            createNotification()
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
     private fun stopVpn() {
-        if (!isRunning) return
-        
-        try {
-            vpnInterface?.close()
-            vpnInterface = null
-            isRunning = false
-            
-            stopForeground(true)
-            sendBroadcast(Intent("VPN_STATUS_CHANGED").putExtra("status", "disconnected"))
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        singBoxProcess?.destroy()
+        singBoxProcess = null
+        vpnInterface?.close()
+        vpnInterface = null
+        stopForeground(true)
     }
 
     private fun createNotification() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Grolle VPN Статус",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(channel)
+            val channel = NotificationChannel(CHANNEL_ID, "Grolle VPN", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
+        val stopIntent = Intent(this, GrolleVpnService::class.java).apply { action = ACTION_STOP }
+        val stopPendingIntent = PendingIntent.getService(this, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE)
 
-        val stopIntent = Intent(this, GrolleVpnService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Grolle VPN")
-            .setContentText("Подключено к серверу")
+            .setContentText("Защищенное соединение")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Отключить", stopPendingIntent)
             .setOngoing(true)
             .build()
-
         startForeground(NOTIFICATION_ID, notification)
     }
 
@@ -104,4 +96,3 @@ class GrolleVpnService : VpnService() {
         stopVpn()
     }
 }
-

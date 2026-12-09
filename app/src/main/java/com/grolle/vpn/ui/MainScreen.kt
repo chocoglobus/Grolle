@@ -1,5 +1,6 @@
 package com.grolle.vpn.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,11 +20,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.grolle.vpn.core.ConfigParser
+import com.grolle.vpn.core.GrolleVpnService
 import com.grolle.vpn.core.ProfileStore
 import com.grolle.vpn.core.VpnProfile
 import com.grolle.vpn.core.VpnServer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun MainScreen() {
@@ -36,11 +36,9 @@ fun MainScreen() {
     var showInfoDialog by remember { mutableStateOf(false) }
     var keyInput by remember { mutableStateOf("") }
 
-    // Состояние пинга
     var pingResult by remember { mutableStateOf<String?>(null) }
     var isPinging by remember { mutableStateOf(false) }
 
-    // Диалог добавления
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
@@ -79,7 +77,6 @@ fun MainScreen() {
         )
     }
 
-    // Диалог информации о провайдере
     if (showInfoDialog && vpnProfile != null) {
         AlertDialog(
             onDismissRequest = { showInfoDialog = false },
@@ -115,7 +112,6 @@ fun MainScreen() {
                 onPingClick = {
                     isPinging = true
                     pingResult = null
-                    // РЕАЛЬНЫЙ ПИНГ (выполняется в фоне)
                     Thread {
                         try {
                             val ip = vpnProfile?.servers?.firstOrNull()?.address ?: "8.8.8.8"
@@ -154,6 +150,7 @@ fun MainContent(
     onSettings: () -> Unit,
     onProfile: () -> Unit
 ) {
+    val context = LocalContext.current // Контекст для запуска сервиса
     var isConnected by remember { mutableStateOf(false) }
     var selectedServer by remember { mutableStateOf<VpnServer?>(null) }
 
@@ -193,7 +190,16 @@ fun MainContent(
                     modifier = Modifier
                         .size(220.dp)
                         .background(if (isConnected) Color(0xFF6C5CE7) else Color(0xFF1E1E2D), CircleShape)
-                        .clickable { isConnected = !isConnected },
+                        .clickable {
+                            isConnected = !isConnected
+                            val intent = Intent(context, GrolleVpnService::class.java)
+                            if (isConnected) {
+                                intent.action = GrolleVpnService.ACTION_START
+                            } else {
+                                intent.action = GrolleVpnService.ACTION_STOP
+                            }
+                            context.startService(intent)
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
