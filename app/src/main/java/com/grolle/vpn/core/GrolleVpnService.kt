@@ -21,17 +21,16 @@ class GrolleVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startVpn()
+            ACTION_START -> startVpn(intent)
             ACTION_STOP -> stopVpn()
         }
         return START_STICKY
     }
 
-    private fun startVpn() {
+    private fun startVpn(intent: Intent) {
         if (singBoxProcess != null) return
 
         try {
-            // 1. Создаем TUN интерфейс
             val builder = Builder()
             builder.setSession("Grolle VPN")
                 .addAddress("172.19.0.1", 30)
@@ -39,14 +38,24 @@ class GrolleVpnService : VpnService() {
                 .addDnsServer("1.1.1.1")
             vpnInterface = builder.establish()
 
-            // 2. Генерируем конфиг (пока заглушка)
-            val config = SingBoxConfigGenerator.generateConfig(
-                VpnServer("Test", "VLESS", "1.2.3.4", 443)
+            // Получаем данные из MainScreen
+            val server = VpnServer(
+                name = intent.getStringExtra("SERVER_NAME") ?: "Unknown",
+                protocol = "VLESS",
+                address = intent.getStringExtra("SERVER_ADDRESS") ?: "1.2.3.4",
+                port = intent.getIntExtra("SERVER_PORT", 443),
+                uuid = intent.getStringExtra("SERVER_UUID") ?: "",
+                sni = intent.getStringExtra("SERVER_SNI") ?: "",
+                security = intent.getStringExtra("SERVER_SECURITY") ?: "none",
+                publicKey = intent.getStringExtra("SERVER_PBK") ?: "",
+                shortId = intent.getStringExtra("SERVER_SID") ?: "",
+                fingerprint = intent.getStringExtra("SERVER_FP") ?: "chrome"
             )
+
+            val config = SingBoxConfigGenerator.generateConfig(server)
             val configFile = File(filesDir, "config.json")
             configFile.writeText(config)
 
-            // 3. Запускаем бинарник sing-box
             val nativeLibDir = applicationInfo.nativeLibraryDir
             val singBoxBinary = File(nativeLibDir, "libsing-box.so")
 
@@ -96,3 +105,4 @@ class GrolleVpnService : VpnService() {
         stopVpn()
     }
 }
+

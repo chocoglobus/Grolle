@@ -53,21 +53,19 @@ fun MainScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (keyInput.startsWith("vless://")) {
-                        val server = ConfigParser.parseVlessLink(keyInput)
-                        if (server != null) {
-                            val newProfile = VpnProfile(
-                                providerName = "Мой провайдер",
-                                servers = listOf(server),
-                                trafficUsed = "0 МБ",
-                                trafficTotal = "50 ГБ"
-                            )
-                            ProfileStore.saveProfile(context, newProfile)
-                            vpnProfile = newProfile
-                            showAddDialog = false
-                            keyInput = ""
-                            clipboardManager.setText(AnnotatedString(""))
-                        }
+                    val server = ConfigParser.parseLink(keyInput)
+                    if (server != null) {
+                        val newProfile = VpnProfile(
+                            providerName = "Мой провайдер",
+                            servers = listOf(server),
+                            trafficUsed = "0 МБ",
+                            trafficTotal = "50 ГБ"
+                        )
+                        ProfileStore.saveProfile(context, newProfile)
+                        vpnProfile = newProfile
+                        showAddDialog = false
+                        keyInput = ""
+                        clipboardManager.setText(AnnotatedString(""))
                     }
                 }) { Text("Добавить") }
             },
@@ -150,7 +148,7 @@ fun MainContent(
     onSettings: () -> Unit,
     onProfile: () -> Unit
 ) {
-    val context = LocalContext.current // Контекст для запуска сервиса
+    val context = LocalContext.current
     var isConnected by remember { mutableStateOf(false) }
     var selectedServer by remember { mutableStateOf<VpnServer?>(null) }
 
@@ -195,6 +193,17 @@ fun MainContent(
                             val intent = Intent(context, GrolleVpnService::class.java)
                             if (isConnected) {
                                 intent.action = GrolleVpnService.ACTION_START
+                                // Передаем данные сервера в сервис
+                                val srv = selectedServer ?: profile.servers.first()
+                                intent.putExtra("SERVER_NAME", srv.name)
+                                intent.putExtra("SERVER_ADDRESS", srv.address)
+                                intent.putExtra("SERVER_PORT", srv.port)
+                                intent.putExtra("SERVER_UUID", srv.uuid)
+                                intent.putExtra("SERVER_SNI", srv.sni)
+                                intent.putExtra("SERVER_PBK", srv.publicKey)
+                                intent.putExtra("SERVER_SID", srv.shortId)
+                                intent.putExtra("SERVER_FP", srv.fingerprint)
+                                intent.putExtra("SERVER_SECURITY", srv.security)
                             } else {
                                 intent.action = GrolleVpnService.ACTION_STOP
                             }

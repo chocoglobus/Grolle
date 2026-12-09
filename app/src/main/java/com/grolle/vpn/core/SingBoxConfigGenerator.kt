@@ -6,13 +6,11 @@ import org.json.JSONObject
 object SingBoxConfigGenerator {
     fun generateConfig(server: VpnServer): String {
         val config = JSONObject()
-        
-        // Логи (пока silent, чтобы не спамило)
-        config.put("log", JSONObject().put("level", "silent"))
+        config.put("log", JSONObject().put("level", "info"))
 
-        // Входящие соединения (TUN интерфейс)
+        // Входящие (TUN)
         val inbounds = JSONArray()
-        val tunInbound = JSONObject()
+        inbounds.put(JSONObject()
             .put("type", "tun")
             .put("tag", "tun-in")
             .put("interface_name", "tun0")
@@ -20,22 +18,35 @@ object SingBoxConfigGenerator {
             .put("auto_route", true)
             .put("strict_route", true)
             .put("stack", "system")
-        inbounds.put(tunInbound)
+        )
         config.put("inbounds", inbounds)
 
-        // Исходящие соединения (твой сервер)
+        // Исходящие (VLESS + Reality)
         val outbounds = JSONArray()
-        val vlessOutbound = JSONObject()
+        val outbound = JSONObject()
             .put("type", "vless")
             .put("tag", "proxy")
             .put("server", server.address)
             .put("server_port", server.port)
-            // Заглушка: в будущем мы вытащим UUID и SNI из ключа
-            .put("uuid", "00000000-0000-0000-0000-000000000000") 
-            .put("flow", "xtls-rprx-vision")
-            .put("tls", JSONObject().put("enabled", true).put("server_name", "example.com"))
+            .put("uuid", server.uuid)
+            .put("flow", "xtls-rprx-vision") // Стандарт для Reality
+
+        // Настройки TLS/Reality
+        val tls = JSONObject()
+            .put("enabled", true)
+            .put("server_name", server.sni)
+            .put("utls", JSONObject().put("enabled", true).put("fingerprint", server.fingerprint))
         
-        outbounds.put(vlessOutbound)
+        if (server.security == "reality") {
+            tls.put("reality", JSONObject()
+                .put("enabled", true)
+                .put("public_key", server.publicKey)
+                .put("short_id", server.shortId)
+            )
+        }
+
+        outbound.put("tls", tls)
+        outbounds.put(outbound)
         config.put("outbounds", outbounds)
 
         return config.toString(2)
