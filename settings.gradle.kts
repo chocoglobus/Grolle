@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Grolle"
 include(":app")
+include(":app")
+include(":app")
