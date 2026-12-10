@@ -53,7 +53,7 @@ fun MainScreen() {
 
     var pings by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var isPingingAll by remember { mutableStateOf(false) }
-    
+
     val vpnPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -100,89 +100,91 @@ fun MainScreen() {
             isPingingAll = false
         }
     }
-if (showAddDialog) {
-    AlertDialog(
-        onDismissRequest = { showAddDialog = false },
-        title = { Text("Добавить конфигурацию", color = Color.White) },
-        text = {
-            OutlinedTextField(
-                value = keyInput,
-                onValueChange = { keyInput = it },
-                label = { Text("Вставьте ключ или ссылку") },
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFF6C5CE7), unfocusedBorderColor = Color.Gray)
-            )
-        },
-        containerColor = Color(0xFF111111),
-        confirmButton = {
-            TextButton(onClick = {
-                val input = keyInput.trim()
-                if (input.isNotEmpty()) {
-                    kotlin.concurrent.thread {
-                        try {
-                            val servers = ConfigParser.parseInput(input)
-                            if (servers.isNotEmpty()) {
-                                val newProfile = VpnProfile(providerName = if (input.startsWith("http")) "Подписка" else "Мой провайдер", servers = servers, trafficUsed = "0 МБ", trafficTotal = "50 ГБ")
-                                ProfileStore.saveProfile(context, newProfile)
-                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                    vpnProfile = newProfile
-                                    showAddDialog = false
-                                    keyInput = ""
-                                    clipboardManager.setText(AnnotatedString(""))
-                                    pingAllServers()
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Добавить конфигурацию", color = Color.White) },
+            text = {
+                OutlinedTextField(
+                    value = keyInput,
+                    onValueChange = { keyInput = it },
+                    label = { Text("Вставьте ключ или ссылку") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFF6C5CE7), unfocusedBorderColor = Color.Gray)
+                )
+            },
+            containerColor = Color(0xFF111111),
+            confirmButton = {
+                TextButton(onClick = {
+                    val input = keyInput.trim()
+                    if (input.isNotEmpty()) {
+                        kotlin.concurrent.thread {
+                            try {
+                                val servers = ConfigParser.parseInput(input)
+                                if (servers.isNotEmpty()) {
+                                    val newProfile = VpnProfile(providerName = if (input.startsWith("http")) "Подписка" else "Мой провайдер", servers = servers, trafficUsed = "0 МБ", trafficTotal = "50 ГБ")
+                                    ProfileStore.saveProfile(context, newProfile)
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        vpnProfile = newProfile
+                                        showAddDialog = false
+                                        keyInput = ""
+                                        clipboardManager.setText(AnnotatedString(""))
+                                        pingAllServers()
+                                    }
                                 }
-                            }
-                        } catch (e: Exception) { e.printStackTrace() }
+                            } catch (e: Exception) { e.printStackTrace() }
+                        }
                     }
-                }
-            }) { Text("Добавить", color = Color(0xFF6C5CE7)) }
-        },
-        dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Отмена", color = Color.Gray) } }
-    )
-}
+                }) { Text("Добавить", color = Color(0xFF6C5CE7)) }
+            },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Отмена", color = Color.Gray) } }
+        )
+    }
 
-if (showManualDialog) {
-    AlertDialog(
-        onDismissRequest = { showManualDialog = false },
-        title = { Text("Создать вручную", color = Color.White) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                ManualField("Название", manualName) { manualName = it }
-                ManualField("Адрес (IP)", manualAddress) { manualAddress = it }
-                ManualField("Порт", manualPort) { manualPort = it }
-                ManualField("UUID", manualUuid) { manualUuid = it }
-                ManualField("SNI", manualSni) { manualSni = it }
-                ManualField("Public Key", manualPbk) { manualPbk = it }
-            }
-        },
-        containerColor = Color(0xFF111111),
-        confirmButton = {
-            TextButton(onClick = {
-                if (manualAddress.isNotEmpty() && manualUuid.isNotEmpty()) {
-                    val server = VpnServer(name = if (manualName.isEmpty()) "Мой сервер" else manualName, protocol = "VLESS", address = manualAddress, port = manualPort.toIntOrNull() ?: 443, uuid = manualUuid, sni = manualSni, security = if (manualPbk.isNotEmpty()) "reality" else "none", publicKey = manualPbk, flag = "🛠")
-                    val newProfile = VpnProfile(providerName = "Ручная настройка", servers = listOf(server), trafficUsed = "0 МБ", trafficTotal = "Безлимит")
-                    ProfileStore.saveProfile(context, newProfile)
-                    vpnProfile = newProfile
-                    showManualDialog = false
-                    pingAllServers()
-                } else {
-                    Toast.makeText(context, "Заполните Адрес и UUID", Toast.LENGTH_SHORT).show()
+    if (showManualDialog) {
+        AlertDialog(
+            onDismissRequest = { showManualDialog = false },
+            title = { Text("Создать вручную", color = Color.White) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    ManualField("Название", manualName) { manualName = it }
+                    ManualField("Адрес (IP)", manualAddress) { manualAddress = it }
+                    ManualField("Порт", manualPort) { manualPort = it }
+                    ManualField("UUID", manualUuid) { manualUuid = it }
+                    ManualField("SNI", manualSni) { manualSni = it }
+                    ManualField("Public Key", manualPbk) { manualPbk = it }
                 }
-            }) { Text("Сохранить", color = Color(0xFF6C5CE7)) }
-        },
-        dismissButton = { TextButton(onClick = { showManualDialog = false }) { Text("Отмена", color = Color.Gray) } }
-    )
-}
+            },
+            containerColor = Color(0xFF111111),
+            confirmButton = {
+                TextButton(onClick = {
+                    if (manualAddress.isNotEmpty() && manualUuid.isNotEmpty()) {
+                        val server = VpnServer(name = if (manualName.isEmpty()) "Мой сервер" else manualName, protocol = "VLESS", address = manualAddress, port = manualPort.toIntOrNull() ?: 443, uuid = manualUuid, sni = manualSni, security = if (manualPbk.isNotEmpty()) "reality" else "none", publicKey = manualPbk, flag = "🛠")
+                        val newProfile = VpnProfile(providerName = "Ручная настройка", servers = listOf(server), trafficUsed = "0 МБ", trafficTotal = "Безлимит")
+                        ProfileStore.saveProfile(context, newProfile)
+                        vpnProfile = newProfile
+                        showManualDialog = false
+                        pingAllServers()
+                    } else {
+                        Toast.makeText(context, "Заполните Адрес и UUID", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Сохранить", color = Color(0xFF6C5CE7)) }
+            },
+            dismissButton = { TextButton(onClick = { showManualDialog = false }) { Text("Отмена", color = Color.Gray) } }
+        )
+    }
 
-if (showInfoDialog && vpnProfile != null) {
-    AlertDialog(
-        onDismissRequest = { showInfoDialog = false },
-        title = { Text(vpnProfile!!.providerName, color = Color.White) },
-        text = { Column { Text("Трафик: ${vpnProfile!!.trafficUsed} / ${vpnProfile!!.trafficTotal}", color = Color.LightGray); Text("Серверов: ${vpnProfile!!.servers.size}", color = Color.LightGray) } },
-        containerColor = Color(0xFF111111),
-        confirmButton = { TextButton(onClick = { showInfoDialog = false }) { Text("Закрыть", color = Color(0xFF6C5CE7)) } }
-    )
-}
+    if (showInfoDialog && vpnProfile != null) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text(vpnProfile!!.providerName, color = Color.White) },
+            text = { Column { Text("Трафик: ${vpnProfile!!.trafficUsed} / ${vpnProfile!!.trafficTotal}", color = Color.LightGray); Text("Серверов: ${vpnProfile!!.servers.size}", color = Color.LightGray) } },
+            containerColor = Color(0xFF111111),
+            confirmButton = { TextButton(onClick = { showInfoDialog = false }) { Text("Закрыть", color = Color(0xFF6C5CE7)) } }
+        )
+    }
+
     when (currentScreen) {
         "settings" -> SettingsScreen(onBack = { currentScreen = "main" })
         "profile" -> { Column(modifier = Modifier.fillMaxSize()) { Box(modifier = Modifier.weight(1f)) { ProfileScreen() }; BottomNavBar(currentScreen) { currentScreen = it } } }
@@ -207,6 +209,15 @@ if (showInfoDialog && vpnProfile != null) {
             )
         }
     }
+}
+
+@Composable
+fun ManualField(label: String, value: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = onValueChange, label = { Text(label) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFF6C5CE7), unfocusedBorderColor = Color.Gray)
+    )
 }
 
 @Composable
@@ -264,7 +275,7 @@ fun MainContent(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${profile.trafficUsed} / ${profile.trafficTotal}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
-                    LinearProgressIndicator(progress = { 0.3f }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Color(0xFF6C5CE7), trackColor = Color(0xFF222222))
+                    LinearProgressIndicator(progress = 0.3f, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Color(0xFF6C5CE7), trackColor = Color(0xFF222222))
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 profile.servers.forEach { server ->
@@ -275,14 +286,6 @@ fun MainContent(
         Spacer(modifier = Modifier.height(16.dp))
         BottomNavBar(currentScreen = "main") { if (it == "profile") onProfile() }
     }
-}
-@Composable
-fun ManualField(label: String, value: String, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value, onValueChange = onValueChange, label = { Text(label) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFF6C5CE7), unfocusedBorderColor = Color.Gray)
-    )
 }
 
 @Composable
