@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,50 +20,84 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ProfileScreen() {
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF12121A)).padding(16.dp),
+        modifier = Modifier.fillMaxSize().background(Color.Black).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(64.dp))
-        Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF6C5CE7), modifier = Modifier.size(80.dp))
+        Spacer(modifier = Modifier.height(48.dp))
+        
+        // Аватарка
+        Box(
+            modifier = Modifier.size(100.dp).background(Color(0xFF1A1A1A), RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF6C5CE7), modifier = Modifier.size(60.dp))
+        }
+        
         Spacer(modifier = Modifier.height(16.dp))
         Text("Пользователь", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Анонимный режим", color = Color.Gray, fontSize = 14.sp)
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Карточка статистики
-        Column(
-            modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E2D), RoundedCornerShape(12.dp)).padding(16.dp)
-        ) {
-            Text("Статистика сессии", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Spacer(modifier = Modifier.height(16.dp))
-            StatRow("Время подключения", "00:00:00")
-            StatRow("Скачано", "0 МБ")
-            StatRow("Отправлено", "0 МБ")
+        // Карточка 1 - Время
+        StatCard(
+            icon = Icons.Default.Timer,
+            title = "Время сессии",
+            value = "00:00:00",
+            color = Color(0xFF6C5CE7)
+        )
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        // Карточка 2 - Трафик
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SmallStatCard(
+                icon = Icons.Default.ArrowDownward,
+                title = "Скачано",
+                value = "0.00 МБ",
+                color = Color(0xFF00E676),
+                modifier = Modifier.weight(1f)
+            )
+            SmallStatCard(
+                icon = Icons.Default.ArrowUpward,
+                title = "Отправлено",
+                value = "0.00 МБ",
+                color = Color(0xFFFF5252),
+                modifier = Modifier.weight(1f)
+            )
         }
-
+        
+        Spacer(modifier = Modifier.weight(1f))
+        
+        Text("Grolle VPN v1.0.0", color = Color.DarkGray, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
 
-        Button(
-            onClick = { /* TODO: Сброс */ },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2D2D3D)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.Delete, contentDescription = null, tint = Color.Red)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Сбросить статистику", color = Color.Red)
+@Composable
+fun StatCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String, color: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth().background(Color(0xFF111111), RoundedCornerShape(12.dp)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(32.dp))
+        Spacer(modifier = Modifier.width(16.dp))
+        Column {
+            Text(title, color = Color.Gray, fontSize = 14.sp)
+            Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
-fun StatRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+fun SmallStatCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.background(Color(0xFF111111), RoundedCornerShape(12.dp)).padding(16.dp)
     ) {
-        Text(label, color = Color.Gray, fontSize = 14.sp)
-        Text(value, color = Color.White, fontSize = 14.sp)
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(title, color = Color.Gray, fontSize = 12.sp)
+        Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 

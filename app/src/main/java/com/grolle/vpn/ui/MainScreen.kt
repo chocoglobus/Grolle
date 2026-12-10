@@ -42,35 +42,54 @@ fun MainScreen() {
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Добавить конфигурацию") },
+            title = { Text("Добавить конфигурацию", color = Color.White) },
             text = {
                 OutlinedTextField(
                     value = keyInput,
                     onValueChange = { keyInput = it },
-                    label = { Text("Вставьте ключ (vless://...)") },
-                    modifier = Modifier.fillMaxWidth()
+                    label = { Text("Вставьте ключ или ссылку (https://...)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFF6C5CE7),
+                        unfocusedBorderColor = Color.Gray
+                    )
                 )
             },
+            containerColor = Color(0xFF111111), // Темный фон диалога
             confirmButton = {
                 TextButton(onClick = {
-                    val server = ConfigParser.parseLink(keyInput)
-                    if (server != null) {
-                        val newProfile = VpnProfile(
-                            providerName = "Мой провайдер",
-                            servers = listOf(server),
-                            trafficUsed = "0 МБ",
-                            trafficTotal = "50 ГБ"
-                        )
-                        ProfileStore.saveProfile(context, newProfile)
-                        vpnProfile = newProfile
-                        showAddDialog = false
-                        keyInput = ""
-                        clipboardManager.setText(AnnotatedString(""))
+                    val input = keyInput.trim()
+                    if (input.isNotEmpty()) {
+                        kotlin.concurrent.thread {
+                            try {
+                                val servers = ConfigParser.parseInput(input)
+                                if (servers.isNotEmpty()) {
+                                    val newProfile = VpnProfile(
+                                        providerName = if (input.startsWith("http")) "Подписка" else "Мой провайдер",
+                                        servers = servers,
+                                        trafficUsed = "0 МБ",
+                                        trafficTotal = "50 ГБ"
+                                    )
+                                    ProfileStore.saveProfile(context, newProfile)
+                                    
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        vpnProfile = newProfile
+                                        showAddDialog = false
+                                        keyInput = ""
+                                        clipboardManager.setText(AnnotatedString(""))
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
+                        }
                     }
-                }) { Text("Добавить") }
+                }) { Text("Добавить", color = Color(0xFF6C5CE7)) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Отмена") }
+                TextButton(onClick = { showAddDialog = false }) { Text("Отмена", color = Color.Gray) }
             }
         )
     }
@@ -78,18 +97,19 @@ fun MainScreen() {
     if (showInfoDialog && vpnProfile != null) {
         AlertDialog(
             onDismissRequest = { showInfoDialog = false },
-            title = { Text(vpnProfile!!.providerName) },
+            title = { Text(vpnProfile!!.providerName, color = Color.White) },
             text = {
                 Column {
-                    Text("Трафик: ${vpnProfile!!.trafficUsed} / ${vpnProfile!!.trafficTotal}")
-                    Text("Истекает: ${vpnProfile!!.expiresAt}")
-                    Text("Серверов: ${vpnProfile!!.servers.size}")
+                    Text("Трафик: ${vpnProfile!!.trafficUsed} / ${vpnProfile!!.trafficTotal}", color = Color.LightGray)
+                    Text("Истекает: ${vpnProfile!!.expiresAt}", color = Color.LightGray)
+                    Text("Серверов: ${vpnProfile!!.servers.size}", color = Color.LightGray)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Ссылка на провайдера: https://t.me/example", color = Color.Blue)
+                    Text("Ссылка на провайдера: https://t.me/example", color = Color(0xFF6C5CE7))
                 }
             },
+            containerColor = Color(0xFF111111),
             confirmButton = {
-                TextButton(onClick = { showInfoDialog = false }) { Text("Закрыть") }
+                TextButton(onClick = { showInfoDialog = false }) { Text("Закрыть", color = Color(0xFF6C5CE7)) }
             }
         )
     }
@@ -153,7 +173,7 @@ fun MainContent(
     var selectedServer by remember { mutableStateOf<VpnServer?>(null) }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF12121A))
+        modifier = Modifier.fillMaxSize().background(Color.Black) // АБСОЛЮТНО ЧЕРНЫЙ ФОН
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp),
@@ -187,13 +207,12 @@ fun MainContent(
                 Box(
                     modifier = Modifier
                         .size(220.dp)
-                        .background(if (isConnected) Color(0xFF6C5CE7) else Color(0xFF1E1E2D), CircleShape)
+                        .background(if (isConnected) Color(0xFF6C5CE7) else Color(0xFF1A1A1A), CircleShape)
                         .clickable {
                             isConnected = !isConnected
                             val intent = Intent(context, GrolleVpnService::class.java)
                             if (isConnected) {
                                 intent.action = GrolleVpnService.ACTION_START
-                                // Передаем данные сервера в сервис
                                 val srv = selectedServer ?: profile.servers.first()
                                 intent.putExtra("SERVER_NAME", srv.name)
                                 intent.putExtra("SERVER_ADDRESS", srv.address)
@@ -242,7 +261,7 @@ fun MainContent(
                 Spacer(modifier = Modifier.height(8.dp))
                 
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E2D), RoundedCornerShape(12.dp)).padding(16.dp)
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF111111), RoundedCornerShape(12.dp)).padding(16.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -293,7 +312,7 @@ fun ServerItem(server: VpnServer, isSelected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(32.dp).background(Color(0xFF2D2D3D), CircleShape),
+            modifier = Modifier.size(32.dp).background(Color(0xFF222222), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(text = server.flag, fontSize = 18.sp)
@@ -307,21 +326,24 @@ fun ServerItem(server: VpnServer, isSelected: Boolean, onClick: () -> Unit) {
     }
 }
 
+// НИЖНЕЕ МЕНЮ - ТОЛЬКО ИКОНКИ, БЕЗ ТЕКСТА
 @Composable
 fun BottomNavBar(currentScreen: String, onScreenChange: (String) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E2D)).padding(vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(vertical = 16.dp),
         horizontalArrangement = Arrangement.SpaceAround
     ) {
-        Text(
-            "Главная",
-            color = if (currentScreen == "main") Color.White else Color.Gray,
-            modifier = Modifier.clickable { onScreenChange("main") }
+        Icon(
+            imageVector = Icons.Default.Home,
+            contentDescription = "Главная",
+            tint = if (currentScreen == "main") Color.White else Color.Gray,
+            modifier = Modifier.size(32.dp).clickable { onScreenChange("main") }
         )
-        Text(
-            "Профиль",
-            color = if (currentScreen == "profile") Color.White else Color.Gray,
-            modifier = Modifier.clickable { onScreenChange("profile") }
+        Icon(
+            imageVector = Icons.Default.Person,
+            contentDescription = "Профиль",
+            tint = if (currentScreen == "profile") Color.White else Color.Gray,
+            modifier = Modifier.size(32.dp).clickable { onScreenChange("profile") }
         )
     }
 }
