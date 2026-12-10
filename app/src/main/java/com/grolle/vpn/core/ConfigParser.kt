@@ -1,17 +1,60 @@
 package com.grolle.vpn.core
 
 import android.net.Uri
-import java.util.Base64
+import android.util.Base64
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 object ConfigParser {
-    fun parseLink(link: String): VpnServer? {
-        return when {
-            link.startsWith("vless://") -> parseVless(link)
-            link.startsWith("vmess://") -> parseVmess(link)
-            link.startsWith("ss://") -> parseShadowsocks(link)
-            link.startsWith("trojan://") -> parseTrojan(link)
-            else -> null
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .build()
+
+    // Главная функция парсинга
+    fun parseInput(input: String): List<VpnServer> {
+        val trimmed = input.trim()
+        
+        // Если это ссылка на подписку
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            return fetchSubscription(trimmed)
         }
+
+        // Если это base64
+        val decoded = try {
+            String(Base64.decode(trimmed, Base64.DEFAULT))
+        } catch (e: Exception) {
+            trimmed
+        }
+
+        // Разбиваем по строкам и парсим
+        val servers = mutableListOf<VpnServer>()
+        decoded.lines().forEach { line ->
+            val cleanLine = line.trim()
+            if (cleanLine.isNotEmpty()) {
+                val server = parseLink(cleanLine)
+                if (server != null) servers.add(server)
+            }
+        }
+        return servers
+    }
+
+    private fun fetchSubscription(url: String): List<VpnServer> {
+        try {
+            val request = Request.Builder().url(url).build()
+            val response = client.newCall(request).execute()
+            val body = response.body?.string() ?: return emptyList()
+            return parseInput(body)
+        } catch (e: Exception) {
+            return emptyList()
+        }
+    }
+
+    private fun parseLink(link: String): VpnServer? {
+        if (link.startsWith("vless://")) return parseVless(link)
+        if (link.startsWith("trojan://")) return parseTrojan(link)
+        return null
     }
 
     private fun parseVless(link: String): VpnServer? {
@@ -19,10 +62,9 @@ object ConfigParser {
             val uri = Uri.parse(link)
             val uuid = uri.userInfo ?: return null
             val address = uri.host ?: return null
-            val port = uri.port
+            val port = if (uri.port != -1) uri.port else 443
             val name = uri.fragment ?: "VLESS Server"
             
-            val params = uri.queryParameterNames
             val security = uri.getQueryParameter("security") ?: "none"
             val sni = uri.getQueryParameter("sni") ?: ""
             val pbk = uri.getQueryParameter("pbk") ?: ""
@@ -31,32 +73,11 @@ object ConfigParser {
             val type = uri.getQueryParameter("type") ?: "tcp"
 
             VpnServer(
-                name = name,
-                protocol = "VLESS",
-                address = address,
-                port = port,
-                uuid = uuid,
-                sni = sni,
-                network = type,
-                security = security,
-                publicKey = pbk,
-                shortId = sid,
-                fingerprint = fp,
-                flag = getFlag(name)
+                name = name, protocol = "VLESS", address = address, port = port,
+                uuid = uuid, sni = sni, network = type, security = security,
+                publicKey = pbk, shortId = sid, fingerprint = fp, flag = getFlag(name)
             )
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun parseVmess(link: String): VpnServer? {
-        // VMess использует Base64 для тела ссылки. Это сложнее, оставим на потом.
-        return null
-    }
-
-    private fun parseShadowsocks(link: String): VpnServer? {
-        // ss://BASE64(method:password)@host:port#name
-        return null
+        } catch (e: Exception) { null }
     }
 
     private fun parseTrojan(link: String): VpnServer? {
@@ -64,23 +85,15 @@ object ConfigParser {
             val uri = Uri.parse(link)
             val password = uri.userInfo ?: return null
             val address = uri.host ?: return null
-            val port = uri.port
+            val port = if (uri.port != -1) uri.port else 443
             val name = uri.fragment ?: "Trojan Server"
             val sni = uri.getQueryParameter("sni") ?: ""
 
             VpnServer(
-                name = name,
-                protocol = "Trojan",
-                address = address,
-                port = port,
-                uuid = password, // Для Trojan пароль используется вместо UUID
-                sni = sni,
-                security = "tls",
-                flag = getFlag(name)
+                name = name, protocol = "Trojan", address = address, port = port,
+                uuid = password, sni = sni, security = "tls", flag = getFlag(name)
             )
-        } catch (e: Exception) {
-            null
-        }
+        } catch (e: Exception) { null }
     }
 
     private fun getFlag(name: String): String {

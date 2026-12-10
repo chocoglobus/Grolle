@@ -39,10 +39,8 @@ fun MainScreen() {
     var showManualDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
     
-    // Поля для обычного добавления
     var keyInput by remember { mutableStateOf("") }
     
-    // Поля для ручного конструктора
     var manualName by remember { mutableStateOf("") }
     var manualAddress by remember { mutableStateOf("") }
     var manualPort by remember { mutableStateOf("443") }
@@ -53,7 +51,6 @@ fun MainScreen() {
     var pingResult by remember { mutableStateOf<String?>(null) }
     var isPinging by remember { mutableStateOf(false) }
 
-    // --- ДИАЛОГ ДОБАВЛЕНИЯ КЛЮЧА ---
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
@@ -62,7 +59,7 @@ fun MainScreen() {
                 OutlinedTextField(
                     value = keyInput,
                     onValueChange = { keyInput = it },
-                    label = { Text("Вставьте ключ или ссылку (https://...)") },
+                    label = { Text("Вставьте ключ или ссылку") },
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
@@ -92,7 +89,7 @@ fun MainScreen() {
                                     }
                                 } else {
                                     android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                        Toast.makeText(context, "Неверный формат ключа", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Неверный формат", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             } catch (e: Exception) { e.printStackTrace() }
@@ -104,19 +101,18 @@ fun MainScreen() {
         )
     }
 
-    // --- ДИАЛОГ РУЧНОГО СОЗДАНИЯ ---
     if (showManualDialog) {
         AlertDialog(
             onDismissRequest = { showManualDialog = false },
             title = { Text("Создать вручную", color = Color.White) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    ManualField("Название (напр. Германия)", manualName) { manualName = it }
-                    ManualField("Адрес (IP или домен)", manualAddress) { manualAddress = it }
+                    ManualField("Название", manualName) { manualName = it }
+                    ManualField("Адрес (IP)", manualAddress) { manualAddress = it }
                     ManualField("Порт", manualPort) { manualPort = it }
                     ManualField("UUID", manualUuid) { manualUuid = it }
-                    ManualField("SNI (домен маскировки)", manualSni) { manualSni = it }
-                    ManualField("Public Key (pbk)", manualPbk) { manualPbk = it }
+                    ManualField("SNI", manualSni) { manualSni = it }
+                    ManualField("Public Key", manualPbk) { manualPbk = it }
                 }
             },
             containerColor = Color(0xFF111111),
@@ -125,19 +121,14 @@ fun MainScreen() {
                     if (manualAddress.isNotEmpty() && manualUuid.isNotEmpty()) {
                         val server = VpnServer(
                             name = if (manualName.isEmpty()) "Мой сервер" else manualName,
-                            protocol = "VLESS",
-                            address = manualAddress,
-                            port = manualPort.toIntOrNull() ?: 443,
-                            uuid = manualUuid,
-                            sni = manualSni,
-                            security = if (manualPbk.isNotEmpty()) "reality" else "none",
-                            publicKey = manualPbk,
-                            flag = "🛠"
+                            protocol = "VLESS", address = manualAddress,
+                            port = manualPort.toIntOrNull() ?: 443, uuid = manualUuid,
+                            sni = manualSni, security = if (manualPbk.isNotEmpty()) "reality" else "none",
+                            publicKey = manualPbk, flag = "🛠"
                         )
                         val newProfile = VpnProfile(
                             providerName = "Ручная настройка",
-                            servers = listOf(server),
-                            trafficUsed = "0 МБ", trafficTotal = "Безлимит"
+                            servers = listOf(server), trafficUsed = "0 МБ", trafficTotal = "Безлимит"
                         )
                         ProfileStore.saveProfile(context, newProfile)
                         vpnProfile = newProfile
@@ -158,7 +149,6 @@ fun MainScreen() {
             text = {
                 Column {
                     Text("Трафик: ${vpnProfile!!.trafficUsed} / ${vpnProfile!!.trafficTotal}", color = Color.LightGray)
-                    Text("Истекает: ${vpnProfile!!.expiresAt}", color = Color.LightGray)
                     Text("Серверов: ${vpnProfile!!.servers.size}", color = Color.LightGray)
                 }
             },
@@ -201,7 +191,7 @@ fun MainScreen() {
                 },
                 onInfoClick = { if (vpnProfile != null) showInfoDialog = true },
                 onAddConfig = { showAddDialog = true },
-                onManualConfig = { showManualDialog = true }, // Новая кнопка
+                onManualConfig = { showManualDialog = true },
                 onSettings = { currentScreen = "settings" },
                 onProfile = { currentScreen = "profile" }
             )
@@ -240,7 +230,7 @@ fun MainContent(
     var selectedServer by remember { mutableStateOf<VpnServer?>(null) }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Black).filterTouchesWhenObscured(true)
+        modifier = Modifier.fillMaxSize().background(Color.Black) // Убрали filterTouchesWhenObscured
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp),
@@ -251,7 +241,6 @@ fun MainContent(
                 Icon(Icons.Default.Settings, contentDescription = "Настройки", tint = Color.White)
             }
             Row {
-                // Кнопка ручного создания
                 IconButton(onClick = onManualConfig) {
                     Icon(Icons.Default.Build, contentDescription = "Вручную", tint = Color.Gray)
                 }
@@ -261,7 +250,6 @@ fun MainContent(
             }
         }
 
-        // КНОПКА ПОДКЛЮЧЕНИЯ (ВСЕГДА ДОСТУПНА)
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
@@ -295,23 +283,18 @@ fun MainContent(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = if (isConnected) Icons.Default.Close else Icons.Default.PowerSettingsNew,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(48.dp)
+                        contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = if (isConnected) "ОТКЛЮЧИТЬ" else "ПОДКЛЮЧИТЬ",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold
                     )
                 }
             }
         }
 
         if (profile == null) {
-            // ПАНЕЛЬ, ЕСЛИ НЕТ КОНФИГА
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Нет добавленных конфигураций", color = Color.Gray, fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(8.dp))
@@ -325,7 +308,6 @@ fun MainContent(
                 }
             }
         } else {
-            // ПАНЕЛЬ ПРОВАЙДЕРА И СЕРВЕРОВ
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -395,14 +377,12 @@ fun BottomNavBar(currentScreen: String, onScreenChange: (String) -> Unit) {
         horizontalArrangement = Arrangement.SpaceAround
     ) {
         Icon(
-            imageVector = Icons.Default.Home,
-            contentDescription = "Главная",
+            imageVector = Icons.Default.Home, contentDescription = "Главная",
             tint = if (currentScreen == "main") Color.White else Color.Gray,
             modifier = Modifier.size(32.dp).clickable { onScreenChange("main") }
         )
         Icon(
-            imageVector = Icons.Default.Person,
-            contentDescription = "Профиль",
+            imageVector = Icons.Default.Person, contentDescription = "Профиль",
             tint = if (currentScreen == "profile") Color.White else Color.Gray,
             modifier = Modifier.size(32.dp).clickable { onScreenChange("profile") }
         )
