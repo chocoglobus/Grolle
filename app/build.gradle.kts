@@ -15,11 +15,8 @@ android {
         versionName = "1.0"
     }
 
-    // НАСТРОЙКА ПОДПИСИ (для релиза)
     signingConfigs {
         create("release") {
-            // В реальном проекте здесь должны быть ключи. 
-            // Пока для теста используем дебаг-ключ, но в будущем сюда нужно вставить свой .jks
             storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
@@ -38,7 +35,7 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
-            isMinifyEnabled = true // Обфускация даже в дебаге
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
