@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,7 +30,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White)
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White)
             }
             Text("Настройки", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
@@ -87,5 +87,4 @@ fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onCheckedCh
         )
     }
 }
-
 
